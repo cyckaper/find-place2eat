@@ -140,6 +140,9 @@
   .dnames span{display:flex;gap:6px;align-items:baseline;min-width:0}
   .dnames i{font-style:normal;font-family:"Fraunces",serif;font-weight:600;font-size:9.5px;color:#9c8b7b;border:1px solid var(--line);border-radius:6px;padding:0 4px;flex:none;line-height:1.5}
   .dwhy{font-size:11.5px;color:var(--ink-soft);margin-top:4px}
+  .davg{font-size:12px;font-weight:600;color:var(--persimmon);background:var(--warm);border:1px solid #f3c6a6;border-radius:8px;padding:3px 9px;align-self:flex-start}
+  .dp{display:inline-block;font-family:"Fraunces",serif;font-weight:700;font-size:12px;color:var(--persimmon);margin-right:7px}
+  .dpsrc{display:inline-block;font-size:9.5px;color:#9c8b7b;border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-right:7px;vertical-align:1px}
   .gmlink:hover{color:var(--persimmon);border-color:var(--tangerine)}
   .hours{margin-top:8px;font-size:12.5px;color:var(--ink-soft);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
   .hours .open{font-weight:700;color:#fff;background:var(--herb);padding:1px 8px;border-radius:5px;font-size:11px}
@@ -350,7 +353,7 @@ const LOCALES = {
       failText:'請確認金鑰已啟用 Places API (New)，且未被網域限制擋下。',
       searching:'搜尋中…', errCount:'錯誤', doneUnit:' 間達標', reviews:' 則評論',
       mustEat:'必吃', openMap:'在 Google 地圖開啟 ↗',
-      dishBtn:'推薦菜色', dishLoading:'AI 整理評論中…', dishNone:'評論裡沒有明確提到菜色', dishFail:'讀取失敗，請稍後再試',
+      dishBtn:'推薦菜色', dishLoading:'AI 讀取菜單與評論中…', dishNone:'菜單與評論裡找不到明確菜色', dishFail:'讀取失敗，請稍後再試', dishAvg:'人均約', dishMenuTag:'菜單價',
       alertNoGeo:'此裝置不支援定位。', alertGeoFail:'無法取得位置，請改用「點地圖選點」。',
     },
     cats:[
@@ -429,7 +432,7 @@ const LOCALES = {
       failText:'Make sure the key has Places API (New) enabled and is not blocked by domain restrictions.',
       searching:'Searching…', errCount:'Error', doneUnit:' places', reviews:' reviews',
       mustEat:'Top Pick', openMap:'Open in Google Maps ↗',
-      dishBtn:'Dishes to order', dishLoading:'Reading reviews…', dishNone:'No specific dishes mentioned in reviews', dishFail:'Could not load — try again',
+      dishBtn:'Dishes to order', dishLoading:'Reading menu & reviews…', dishNone:'No dishes found in menu photos or reviews', dishFail:'Could not load — try again', dishAvg:'Typical spend', dishMenuTag:'menu',
       alertNoGeo:'Geolocation is not supported on this device.', alertGeoFail:'Could not get your location. Use “Pick on map” instead.',
     },
     cats:[
@@ -507,7 +510,7 @@ const LOCALES = {
       failText:'キーで Places API (New) が有効で、ドメイン制限に阻まれていないか確認してください。',
       searching:'検索中…', errCount:'エラー', doneUnit:' 件', reviews:' 件のレビュー',
       mustEat:'人気', openMap:'Google マップで開く ↗',
-      dishBtn:'おすすめ料理', dishLoading:'レビューを分析中…', dishNone:'レビューに具体的な料理の記載なし', dishFail:'取得に失敗しました。後でもう一度',
+      dishBtn:'おすすめ料理', dishLoading:'メニューとレビューを分析中…', dishNone:'メニュー・レビューに明確な料理なし', dishFail:'取得に失敗しました。後でもう一度', dishAvg:'一人あたり目安', dishMenuTag:'メニュー',
       alertNoGeo:'この端末は位置情報に対応していません。', alertGeoFail:'位置を取得できませんでした。「地図で指定」を使ってください。',
     },
     cats:[
@@ -585,7 +588,7 @@ const LOCALES = {
       failText:'ตรวจสอบว่าคีย์เปิดใช้ Places API (New) แล้ว และไม่ถูกบล็อกด้วยข้อจำกัดโดเมน',
       searching:'กำลังค้นหา…', errCount:'ผิดพลาด', doneUnit:' ร้านที่ผ่านเกณฑ์', reviews:' รีวิว',
       mustEat:'ต้องลอง', openMap:'เปิดใน Google Maps ↗',
-      dishBtn:'เมนูแนะนำ', dishLoading:'กำลังอ่านรีวิว…', dishNone:'รีวิวไม่ได้ระบุเมนูชัดเจน', dishFail:'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง',
+      dishBtn:'เมนูแนะนำ', dishLoading:'กำลังอ่านเมนูและรีวิว…', dishNone:'ไม่พบเมนูชัดเจนจากรูปหรือรีวิว', dishFail:'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง', dishAvg:'ต่อคนราว ๆ', dishMenuTag:'ราคาเมนู',
       alertNoGeo:'อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง', alertGeoFail:'ไม่สามารถระบุตำแหน่งได้ กรุณาใช้ "เลือกบนแผนที่" แทน',
     },
     cats:[
@@ -1065,6 +1068,18 @@ const PRICE={PRICE_LEVEL_FREE:'Free',PRICE_LEVEL_INEXPENSIVE:'$',PRICE_LEVEL_MOD
 
 /* ---- recommended dishes: reviews → AI, fetched on demand & cached ---- */
 const dishCache=new Map();
+function fmtRange(pr){
+  if(!pr) return '';
+  const m=x=>{
+    if(!x||x.units==null) return '';
+    const sym={TWD:'NT$',USD:'$',JPY:'¥',THB:'฿'}[x.currencyCode]||((x.currencyCode||'')+' ');
+    const n=Number(x.units);
+    return sym+(isNaN(n)?String(x.units):n.toLocaleString('en-US'));
+  };
+  const a=m(pr.startPrice), b=m(pr.endPrice);
+  if(a&&b) return a===b?a:a+'–'+b;
+  return a||b||'';
+}
 $('#results').addEventListener('click', e=>{
   const btn=e.target.closest('.dishbtn'); if(!btn) return;
   loadDishes(btn);
@@ -1082,33 +1097,41 @@ async function loadDishes(btn){
     if(!data){
       const { Place } = await google.maps.importLibrary('places');
       const pl=new Place({ id, requestedLanguage:L.apiLang });
-      await pl.fetchFields({ fields:['reviews'] });
+      await pl.fetchFields({ fields:['reviews','priceRange','photos'] });
+      const range=fmtRange(pl.priceRange);
+      const photoUrls=(pl.photos||[]).slice(0,6).map(ph=>{
+        try{ return ph.getURI?ph.getURI({maxWidth:800}):(ph.getUrl?ph.getUrl({maxWidth:800}):''); }catch(e){ return ''; }
+      }).filter(Boolean);
       const revs=(pl.reviews||[]).map(rv=>{
         const t=(typeof rv.text==='string'?rv.text:(rv.text&&rv.text.text))||'';
         const o=(typeof rv.originalText==='string'?rv.originalText:(rv.originalText&&rv.originalText.text))||'';
         return (t||o).replace(/\s+/g,' ').trim().slice(0,500);
       }).filter(Boolean).slice(0,5);
-      if(!revs.length) data={dishes:[]};
+      if(!revs.length&&!photoUrls.length) data={dishes:[],range};
       else{
-        const rsp=await fetch('/.netlify/functions/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ name:btn.dataset.dname||'', reviews:revs, uiLang:L.apiLang })});
+        const rsp=await fetch('/.netlify/functions/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ name:btn.dataset.dname||'', reviews:revs, photoUrls, uiLang:L.apiLang })});
         if(!rsp.ok) throw new Error('fn_'+rsp.status);
         data=await rsp.json();
         if(!data||!Array.isArray(data.dishes)) throw new Error('bad_payload');
+        data.range=range;
       }
       dishCache.set(id,data);
     }
     box.dataset.loaded='1';
-    box.innerHTML=data.dishes.length
-      ? data.dishes.map(d=>`<div class="dish">
+    const head=data.range?`<div class="davg">${esc(L.t.dishAvg)} ${esc(data.range)}</div>`:'';
+    box.innerHTML=head+(data.dishes.length
+      ? data.dishes.map(d=>{
+          const pw=(d.price?`<span class="dp">${esc(d.price)}</span>`+(d.priceSrc==='menu'?`<span class="dpsrc">${esc(L.t.dishMenuTag)}</span>`:''):'')+(d.why?esc(d.why):'');
+          return `<div class="dish">
           <div class="dnames">
             <span><i>中</i>${esc(d.zh||'—')}</span>
             <span><i>EN</i>${esc(d.en||'—')}</span>
             <span><i>日</i>${esc(d.ja||'—')}</span>
             <span><i>ไทย</i>${esc(d.th||'—')}</span>
           </div>
-          ${d.why?`<div class="dwhy">${esc(d.why)}</div>`:''}
-        </div>`).join('')
-      : `<div class="dishload">${esc(L.t.dishNone)}</div>`;
+          ${pw?`<div class="dwhy">${pw}</div>`:''}
+        </div>`;}).join('')
+      : `<div class="dishload">${esc(L.t.dishNone)}</div>`);
   }catch(err){
     console.error(err);
     box.innerHTML=`<div class="dishload">${esc(L.t.dishFail)}</div>`;
