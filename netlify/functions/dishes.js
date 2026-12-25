@@ -1,7 +1,6 @@
 // Netlify Function: dishes — 從店家「菜單照片 + Google 評論」整理推薦菜色
 // 回傳中/英/日/泰四語菜名；價格優先讀菜單照（priceSrc:'menu'），其次評論明講（'review'）
-// Model: claude-haiku-4-5-20251001（支援視覺；想更聰明可換 'claude-sonnet-4-6'，成本較高）
-const MODEL = 'claude-haiku-4-5-20251001';
+const { MODEL, THINKING, readJson } = require('../lib/model.js');   // 用哪個模型寫在那裡
 
 const LANG_NAME = {
   'zh-TW': 'Traditional Chinese (Taiwan)',
@@ -72,19 +71,16 @@ Rules:
     const rsp = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1500, temperature: 0.2, system, messages: [{ role: 'user', content }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 2100, thinking: THINKING, system, messages: [{ role: 'user', content }] }),
     });
     if (!rsp.ok) {
       const t = await rsp.text();
       return { statusCode: 502, headers, body: JSON.stringify({ error: 'anthropic_' + rsp.status, detail: t.slice(0, 300) }) };
     }
     const data = await rsp.json();
-    const txt = (data.content || []).map(c => c.text || '').join('').trim()
-      .replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
-    let out;
-    try { out = JSON.parse(txt); }
-    catch { return { statusCode: 502, headers, body: JSON.stringify({ error: 'bad_model_json' }) }; }
-    const dishes = Array.isArray(out.dishes) ? out.dishes.slice(0, 6).map(d => ({
+    const out = readJson((data.content || []).map(c => c.text || '').join(''));
+    if (!out || !Array.isArray(out.dishes)) return { statusCode: 502, headers, body: JSON.stringify({ error: 'bad_model_json' }) };
+    const dishes = out.dishes.slice(0, 6).map(d => ({
       zh:       String(d.zh    || '').slice(0, 60),
       en:       String(d.en    || '').slice(0, 80),
       ja:       String(d.ja    || '').slice(0, 60),
@@ -92,7 +88,7 @@ Rules:
       price:    String(d.price || '').slice(0, 20),
       priceSrc: (d.priceSrc === 'menu' || d.priceSrc === 'review') ? d.priceSrc : '',
       why:      String(d.why   || '').slice(0, 80),
-    })) : [];
+    }));
     return { statusCode: 200, headers, body: JSON.stringify({ dishes }) };
   } catch (e) {
     return { statusCode: 502, headers, body: JSON.stringify({ error: 'fetch_failed' }) };

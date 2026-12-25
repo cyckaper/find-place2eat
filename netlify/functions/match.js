@@ -3,7 +3,7 @@
 // best fits and writes a one-line reason for each. The Anthropic API key stays
 // server-side (Netlify env var ANTHROPIC_API_KEY) — never exposed to the browser.
 
-const MODEL = 'claude-haiku-4-5-20251001'; // cheap & fast; swap to 'claude-sonnet-4-6' for deeper reasoning
+const { MODEL, THINKING, readJson } = require('../lib/model.js'); // which model: set there, shared with dishes.js
 
 function resp(statusCode, obj) {
   return { statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj) };
@@ -50,7 +50,8 @@ exports.handler = async (event) => {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 1024,
+        max_tokens: 1400,
+        thinking: THINKING,
         system,
         messages: [{ role: 'user', content: userMsg }],
       }),
@@ -62,16 +63,8 @@ exports.handler = async (event) => {
     }
 
     const data = await r.json();
-    let text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-    text = text.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      const m = text.match(/\{[\s\S]*\}/);
-      parsed = m ? JSON.parse(m[0]) : { matches: [] };
-    }
+    const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const parsed = readJson(text) || { matches: [] };
 
     const matches = Array.isArray(parsed.matches)
       ? parsed.matches.filter((x) => x && typeof x.i === 'number').map((x) => ({ i: x.i, reason: String(x.reason || '') }))
